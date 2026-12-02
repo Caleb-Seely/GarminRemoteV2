@@ -36,6 +36,28 @@ android {
         versionName = appVersionName
     }
 
+    // Upload-key signing. Credentials live in ~/.gradle/gradle.properties (never in the repo):
+    //   CAMERACLICK_STORE_PASSWORD, CAMERACLICK_KEY_ALIAS, CAMERACLICK_KEY_PASSWORD
+    // Optional CAMERACLICK_STORE_FILE overrides the default keystore path.
+    // Without them, release builds fall back to the debug key (not uploadable to Play).
+    val uploadStorePassword = findProperty("CAMERACLICK_STORE_PASSWORD")?.toString()
+    val uploadKeystore = file(
+        findProperty("CAMERACLICK_STORE_FILE")?.toString()
+            ?: "${System.getProperty("user.home")}/Projects/GoogleKey.jks"
+    )
+    val hasUploadKey = uploadStorePassword != null && uploadKeystore.exists()
+
+    signingConfigs {
+        if (hasUploadKey) {
+            create("upload") {
+                storeFile = uploadKeystore
+                storePassword = uploadStorePassword
+                keyAlias = findProperty("CAMERACLICK_KEY_ALIAS")?.toString()
+                keyPassword = findProperty("CAMERACLICK_KEY_PASSWORD")?.toString()
+            }
+        }
+    }
+
     buildTypes {
         getByName("release") {
             isMinifyEnabled = false
@@ -43,7 +65,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (hasUploadKey) "upload" else "debug")
         }
     }
 
